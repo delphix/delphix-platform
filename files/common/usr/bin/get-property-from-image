@@ -43,6 +43,39 @@ function cleanup() {
 }
 
 #
+# tar fails the same way whether the archive is damaged or simply carries no
+# signature for this engine. An image is signed once per engine version it
+# accepts an upgrade from, so its SHA256SUMS.sig.* members are the contiguous
+# range of versions it supports, and an engine missing from that range is
+# either below it or above it. The listing is not authenticated, since the
+# signature over SHA256SUMS is the member that is missing. The versions here
+# go to the log, and the exit code is what names the condition to the
+# operator.
+#
+function die_extract_failed() {
+	local sigs oldest
+
+	mapfile -t sigs < <(tar -tf "$UPGRADE_IMAGE_PATH" 2>/dev/null |
+		sed -n 's/^SHA256SUMS\.sig\.//p' | sort -V)
+
+	if [[ ${#sigs[@]} -eq 0 ]] ||
+		printf '%s\n' "${sigs[@]}" |
+		grep -qxF "$DELPHIX_SIGNATURE_VERSION"; then
+		die 14 "failed to extract files from upgrade image '$UPGRADE_IMAGE_PATH'"
+	fi
+
+	oldest="${sigs[0]}"
+	if [[ "$(printf '%s\n' "$DELPHIX_SIGNATURE_VERSION" "$oldest" |
+		sort -V | head -n 1)" == "$DELPHIX_SIGNATURE_VERSION" ]]; then
+		die 20 "upgrade image '$UPGRADE_IMAGE_PATH' supports upgrading from" \
+			"$oldest onwards; this engine runs $DELPHIX_SIGNATURE_VERSION"
+	fi
+
+	die 21 "upgrade image '$UPGRADE_IMAGE_PATH' supports upgrading up to" \
+		"${sigs[-1]}; this engine runs $DELPHIX_SIGNATURE_VERSION"
+}
+
+#
 # This option will skip the signature verification portion of this
 # script. Generally this should not be used, as the signature is used to
 # ensure the image hasn't been modified, but it can be useful for
@@ -86,7 +119,7 @@ DELPHIX_SIGNATURE_VERSION=$(/usr/bin/get-appliance-version --major)
 tar --warning=no-timestamp \
 	-x SHA256SUMS SHA256SUMS.sig."$DELPHIX_SIGNATURE_VERSION" version.info \
 	-f "$UPGRADE_IMAGE_PATH" ||
-	die 14 "failed to extract files from upgrade image '$UPGRADE_IMAGE_PATH'"
+	die_extract_failed
 
 for file in SHA256SUMS SHA256SUMS.sig."$DELPHIX_SIGNATURE_VERSION" version.info; do
 	[[ -f "$file" ]] || die 15 "image is corrupt; missing '$file' file"
