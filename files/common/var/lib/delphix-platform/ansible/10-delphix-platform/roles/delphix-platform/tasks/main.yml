@@ -513,6 +513,18 @@
     line: 'LOGIN_TIMEOUT    300'
 
 #
+# Make sudo and PAM sessions default to umask 0022. Ubuntu 24.04 ships
+# "UMASK 022" in /etc/login.defs and pam_umask applies it to every sudo
+# command. Ubuntu 26.04 ships no UMASK line, so sudo keeps the caller's
+# umask (0027 for the delphix user) and anything run through sudo creates
+# directories that other service users, such as postgres, cannot traverse.
+#
+- lineinfile:
+    path: /etc/login.defs
+    regexp: '^UMASK[\t ]'
+    line: "UMASK\t\t022"
+
+#
 # MAKEDUMP_ARGS - Configure makedumpfile to:
 #       [1] Compress the dump (-c)
 #       [2] Filter out pages that are zero, in the page or private cache,
