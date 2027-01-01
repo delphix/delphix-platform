@@ -42,8 +42,8 @@ Type=oneshot
 Environment=SB_AUTH_DIR=/var/delphix/server/sb_certs/
 ExecStart=/var/lib/delphix-sb-enroll/sb-enroll-efivars.sh
 #
-# Bound the blast radius of the ordering above. "cloud-init.service" is
-# itself "Before=sysinit.target" and "Before=network-online.target", and
+# Bound the blast radius of the ordering above. The network stage's unit
+# is itself "Before=sysinit.target" and "Before=network-online.target", and
 # sshd waits on "network-online.target", so a hang in here would leave
 # the appliance neither booted nor reachable -- and "Type=oneshot"
 # otherwise defaults to an infinite start timeout. Enrollment is three
