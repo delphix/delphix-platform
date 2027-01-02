@@ -48,4 +48,4 @@ apply_auth KEK
 apply_auth PK
 
 log "Rebooting..."
-init 6
+systemctl reboot
